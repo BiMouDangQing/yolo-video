@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工业相机控制台 · IMV SDK</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="shell">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <strong>相机控制台</strong>
+        <span>IMV SDK · Python 接口</span>
+      </div>
+    </div>
+
+    <div class="topbar-metrics" id="topbar-metrics">
+      <div class="metric"><span class="metric-key">FPS</span><span class="metric-val" id="m-fps">—</span></div>
+      <div class="metric"><span class="metric-key">分辨率</span><span class="metric-val" id="m-res">—</span></div>
+      <div class="metric"><span class="metric-key">帧数</span><span class="metric-val" id="m-frames">—</span></div>
+      <div class="metric"><span class="metric-key">丢帧</span><span class="metric-val" id="m-dropped">—</span></div>
+    </div>
+
+    <div class="conn-state" id="conn-state" data-state="idle">
+      <i class="dot" aria-hidden="true"></i>
+      <span id="conn-text">未连接</span>
+    </div>
+  </header>
+
+  <main class="layout">
+
+    <!-- ───────────── 左：设备 ───────────── -->
+    <aside class="panel panel-devices">
+      <div class="panel-head">
+        <h2>设备</h2>
+        <button class="btn btn-ghost btn-sm" id="btn-refresh" title="IMV_EnumDevices">重新枚举</button>
+      </div>
+      <ul class="device-list" id="device-list">
+        <li class="device-empty">正在枚举设备…</li>
+      </ul>
+
+      <div class="sdk-note" id="sdk-note" hidden></div>
+
+      <div class="panel-block">
+        <h3 class="block-title">会话</h3>
+        <dl class="kv" id="device-meta">
+          <dt>型号</dt><dd id="meta-model">—</dd>
+          <dt>序列号</dt><dd id="meta-serial">—</dd>
+          <dt>厂商</dt><dd id="meta-vendor">—</dd>
+          <dt>接口</dt><dd id="meta-iface">—</dd>
+          <dt>IP</dt><dd id="meta-ip">—</dd>
+        </dl>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="btn-config-save">导出配置</button>
+          <button class="btn btn-ghost" id="btn-config-load">导入配置</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" id="btn-force-ip">修改 IP</button>
+          <button class="btn btn-ghost btn-danger" id="btn-disconnect">断开</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ───────────── 中：图像 ───────────── -->
+    <section class="panel panel-view">
+      <div class="view-frame">
+        <img id="live" alt="相机实时画面" src="">
+        <div class="view-overlay" id="view-overlay">
+          <span id="ov-device">无信号</span>
+          <span id="ov-roi"></span>
+        </div>
+        <div class="view-placeholder" id="view-placeholder">
+          <p>尚未连接相机</p>
+          <span>在左侧选择设备并点击「连接」</span>
+        </div>
+        <div class="roi-layer" id="roi-layer" hidden>
+          <div class="roi-box" id="roi-box"></div>
+          <div class="roi-hint" id="roi-hint">在画面上拖动框选 ROI</div>
+        </div>
+        <div class="scan-line" aria-hidden="true"></div>
+      </div>
+
+      <div class="view-toolbar">
+        <button class="btn btn-primary" id="btn-snapshot">保存单帧</button>
+        <button class="btn btn-ghost" id="btn-roi">框选 ROI</button>
+        <button class="btn btn-ghost" id="btn-roi-reset" hidden>重置全幅</button>
+        <button class="btn btn-ghost" id="btn-stream-toggle">暂停预览</button>
+        <div class="spacer"></div>
+        <span class="last-file" id="last-file"></span>
+      </div>
+
+      <div class="cap-panel">
+        <div class="cap-head">
+          <span class="cap-title">定时拍照</span>
+          <span class="cap-roi" id="cap-roi">ROI 未设置</span>
+        </div>
+        <div class="cap-tools">
+          <label class="cap-field">
+            <span>间隔</span>
+            <input type="number" id="cap-interval" value="1000" min="50" step="50">
+            <b>ms</b>
+          </label>
+          <label class="cap-field cap-path">
+            <span>保存路径</span>
+            <input type="text" id="cap-dir" placeholder="留空 = 默认 captures/ 目录">
+          </label>
+          <button class="btn btn-primary btn-sm" id="btn-cap-toggle">开始拍照</button>
+        </div>
+        <div class="cap-status" id="cap-status" hidden>
+          <span class="cap-meta" id="cap-meta"></span>
+          <span class="cap-count" id="cap-count"></span>
+        </div>
+      </div>
+
+      <div class="cap-panel">
+        <div class="cap-head">
+          <span class="cap-title">录像</span>
+          <span class="cap-roi" id="rec-status-tag">未录像</span>
+        </div>
+        <div class="cap-tools">
+          <label class="cap-field">
+            <span>分段</span>
+            <input type="number" id="rec-segment" value="1" min="0.1" step="0.5">
+            <b>分钟</b>
+          </label>
+          <label class="cap-field cap-path">
+            <span>保存路径</span>
+            <input type="text" id="rec-dir" placeholder="留空 = 默认 records/ 目录">
+          </label>
+          <button class="btn btn-primary btn-sm" id="btn-rec-toggle">开始录像</button>
+        </div>
+        <div class="cap-status" id="rec-status" hidden>
+          <span class="cap-meta" id="rec-meta"></span>
+          <span class="cap-count" id="rec-count"></span>
+        </div>
+      </div>
+
+      <div class="pp-panel" id="pp-panel">
+        <div class="pp-head">
+          <span class="pp-title">检测结果后处理</span>
+          <span class="pp-hint" id="pp-hint">作用于分割 mask，需先开启分割检测</span>
+        </div>
+        <div class="pp-tools">
+          <button class="btn btn-ghost btn-sm" data-op="floodfill" id="btn-pp-flood">漫水填充</button>
+          <button class="btn btn-ghost btn-sm" data-op="watershed" id="btn-pp-watershed">分水岭</button>
+          <button class="btn btn-ghost btn-sm" data-op="center" id="btn-pp-center">中间区域</button>
+          <button class="btn btn-ghost btn-sm" data-op="inscribed" id="btn-pp-inscribed">内接最大圆</button>
+          <button class="btn btn-ghost btn-sm" id="btn-pp-stop">停止</button>
+        </div>
+        <div class="pp-opts" id="pp-opts">
+          <div class="pp-opt" data-for="floodfill" hidden>
+            <span class="pp-opt-note">填充每个分割 mask 内部的空洞</span>
+          </div>
+          <div class="pp-opt" data-for="watershed" hidden>
+            <span class="pp-opt-note">距离变换 + 分水岭，分离粘连的 mask 区域</span>
+          </div>
+          <div class="pp-opt" data-for="center" hidden>
+            <label>比例 <input type="range" id="pp-center-ratio" min="10" max="90" value="50" step="5"><b id="pp-center-ratio-v">50%</b></label>
+            <span class="pp-opt-note">对每个 mask 包围框取中心比例区域</span>
+          </div>
+          <div class="pp-opt" data-for="inscribed" hidden>
+            <span class="pp-opt-note">对每个 mask 求最大内接圆，输出圆心与半径</span>
+          </div>
+        </div>
+        <div class="pp-status" id="pp-status" hidden>
+          <span class="pp-meta" id="pp-meta"></span>
+          <span class="pp-fps" id="pp-fps"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ───────────── 右：参数 ───────────── -->
+    <aside class="panel panel-params">
+      <div class="panel-head">
+        <h2>参数</h2>
+        <button class="btn btn-ghost btn-sm" id="btn-params-reset" title="重新读取全部属性">回读</button>
+      </div>
+
+      <div class="detect-box" id="detect-box">
+        <div class="detect-head">
+          <span class="detect-title">YOLO26 检测</span>
+          <span class="detect-badge" id="detect-badge" data-state="off">未启用</span>
+        </div>
+        <div class="detect-note" id="detect-note" hidden></div>
+
+        <div class="detect-grid">
+          <label class="detect-field">
+            <span>模型</span>
+            <div class="model-row">
+              <select id="det-model"></select>
+              <button class="btn btn-ghost btn-sm" id="btn-model-import" title="导入自定义 .pt 模型">导入</button>
+              <input type="file" id="model-file" accept=".pt" hidden>
+            </div>
+          </label>
+          <label class="detect-field">
+            <span>设备</span>
+            <select id="det-device"></select>
+          </label>
+          <label class="detect-field">
+            <span>置信度</span>
+            <input type="number" id="det-conf" value="0.25" min="0.01" max="0.99" step="0.01">
+          </label>
+          <label class="detect-field">
+            <span>输入尺寸</span>
+            <select id="det-imgsz">
+              <option value="320">320</option>
+              <option value="480">480</option>
+              <option value="640" selected>640</option>
+              <option value="960">960</option>
+              <option value="1280">1280</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="detect-row">
+          <label class="switch">
+            <input type="checkbox" id="det-half" checked>
+            <span class="track"></span>
+          </label>
+          <span class="detect-label">FP16 半精度</span>
+          <div class="spacer"></div>
+          <button class="btn btn-primary btn-sm" id="btn-detect-toggle">开启检测</button>
+        </div>
+
+        <div class="detect-row">
+          <label class="switch">
+            <input type="checkbox" id="det-track">
+            <span class="track"></span>
+          </label>
+          <span class="detect-label">目标追踪</span>
+          <select id="det-tracker" class="det-select">
+            <option value="bytetrack.yaml" selected>ByteTrack</option>
+            <option value="botsort.yaml">BoT-SORT</option>
+          </select>
+        </div>
+
+        <div class="detect-row">
+          <label class="switch">
+            <input type="checkbox" id="det-predict">
+            <span class="track"></span>
+          </label>
+          <span class="detect-label">卡尔曼方向预测</span>
+          <label class="switch">
+            <input type="checkbox" id="det-predict-detail">
+            <span class="track"></span>
+          </label>
+          <span class="detect-label">详细箭头</span>
+        </div>
+
+        <div class="detect-row">
+          <span class="detect-label">类别过滤</span>
+          <select id="det-class-filter" class="det-select">
+            <option value="" selected>全部类别</option>
+          </select>
+        </div>
+
+        <div class="detect-stats" id="detect-stats" hidden>
+          <div><span>推理</span><b id="det-ms">—</b></div>
+          <div><span>检测帧率</span><b id="det-fps">—</b></div>
+          <div><span>已处理</span><b id="det-frames">—</b></div>
+        </div>
+        <div class="detect-counts" id="det-counts"></div>
+      </div>
+
+      <div class="param-scroll" id="param-groups">
+        <p class="param-empty">连接相机后显示可配置参数</p>
+      </div>
+    </aside>
+
+  </main>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<dialog class="dialog" id="dlg-config-load">
+  <form method="dialog">
+    <h3>导入设备配置</h3>
+    <p class="dialog-hint">调用 IMV_LoadDeviceCfg，填写服务器上的配置文件绝对路径（.mvcfg / .xml）。</p>
+    <input type="text" id="config-path" placeholder="D:\model\model\video-yolo\camera-console\captures\camera_20260101_120000.mvcfg">
+    <menu>
+      <button class="btn btn-ghost" value="cancel">取消</button>
+      <button class="btn btn-primary" value="ok" id="btn-config-load-ok">加载</button>
+    </menu>
+  </form>
+</dialog>
+
+<dialog class="dialog" id="dlg-force-ip">
+  <form method="dialog">
+    <h3>修改相机 IP</h3>
+    <p class="dialog-hint">调用 IMV_GIGE_ForceIpAddress，仅 GigE 相机可用。掩码与网关需同时填写或同时留空。</p>
+    <label>IP 地址<input type="text" id="ip-value" placeholder="192.168.1.100"></label>
+    <label>子网掩码<input type="text" id="ip-mask" placeholder="255.255.255.0"></label>
+    <label>默认网关<input type="text" id="ip-gateway" placeholder="192.168.1.1"></label>
+    <menu>
+      <button class="btn btn-ghost" value="cancel">取消</button>
+      <button class="btn btn-primary" value="ok" id="btn-force-ip-ok">下发</button>
+    </menu>
+  </form>
+</dialog>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

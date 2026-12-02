@@ -1,0 +1,35 @@
+# 项目内独立虚拟环境（体积大、平台相关，不入库）
+.venv/
+
+# 便携 Python 解释器（体积大、可重建，不入库）
+python/
+
+# Edge 浏览器缓存垃圾（误放到项目里的）
+.edge-track/
+camera-console/.edge-track/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 运行产物
+camera-console/captures/*
+!camera-console/captures/.gitkeep
+camera-console/records/*
+!camera-console/records/.gitkeep
+camera-console/_*.log
+camera-console/_*.err
+log/
+
+# 离线依赖 wheel（体积大、可随时 pip download 重新生成，不入库）
+camera-console/wheels/
+
+# 打包产物 / 补丁包（体积大，不入库）
+*.zip
+
+# SDK 手册（大文档，不入库）
+*.pdf
+
+# 模型权重（按需自行下载，默认 yolo26n.pt 可保留）
+camera-console/models/*.pt
+!camera-console/models/.gitkeep

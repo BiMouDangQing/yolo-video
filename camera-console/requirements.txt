@@ -1,0 +1,16 @@
+# 本项目独立环境依赖（装在项目根目录 .venv 内，不与其他项目共用）
+#
+# torch 的 CUDA 构建只发布在 PyTorch 官方索引上，版本号带 +cu124 后缀；
+# PyPI 上的 torch 在 Windows 是 CPU 版，所以这里必须加 extra-index-url。
+--extra-index-url https://download.pytorch.org/whl/cu124
+
+# 相机控制台
+Flask>=3.0
+opencv-python>=4.8
+numpy>=1.24
+psutil>=5.9
+
+# YOLO26 实时检测
+torch==2.6.0+cu124
+torchvision==0.21.0+cu124
+ultralytics>=8.4

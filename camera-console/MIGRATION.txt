@@ -1,0 +1,48 @@
+工业相机控制台 · 便携版移植说明（目标机器无需安装 Python）
+=========================================================
+
+本压缩包已内置：
+- 便携 Python 3.13（python\ 目录，解压即用，无需安装、无需管理员权限）
+- 全部依赖的离线 wheel（camera-console\wheels\，CPU 版 torch）
+- 源码 + 模型（models\ 三个 .pt，约 18 MB）
+
+目标机器只要 Windows 64 位即可，不需要装 Python、不需要联网。
+
+## 一、解压
+
+把整个 video-yolo 目录解压到目标机器任意路径（建议路径不含中文和空格，
+避免个别库对非 ASCII 路径处理异常）。
+
+## 二、安装依赖（离线，一次性）
+
+双击根目录下的 install_offline.bat，会自动用内置便携 Python
+从 wheels 目录离线安装全部依赖（约 1-2 分钟）。
+
+> 如果依赖已经装好（拿到的是已装好的版本），此步可跳过。
+> 判断方法：直接看第三步能否正常启动。
+
+## 三、启动
+
+双击根目录下的 start.bat，浏览器打开 http://127.0.0.1:8760
+
+窗口必须保持打开，关闭即停止服务。
+
+## 四、接入真实相机
+
+新机器已安装 MV Viewer 即可，程序会自动探测 SDK，无需手动配置：
+
+- 探测顺序：环境变量 IMV_SDK_DIR → D:\MV Viewer →
+  C:\Program Files\HuarayTech\MV Viewer → C:\Program Files (x86)\HuarayTech\MV Viewer，
+  找到 Development\Samples\Python\IMV\MVSDK\IMVApi.py 即采用。
+- 只要 MV Viewer 装在默认位置，什么都不用配，连接相机即自动加载。
+- 只有装在非默认路径时，才需设系统环境变量 IMV_SDK_DIR 指向安装根目录。
+
+未接相机或 SDK 探测失败时，程序自动启用「模拟相机 SIM-0001」，
+拍照 / 录像 / 检测等全部流程可先跑通。
+
+## 五、说明
+
+- YOLO26 检测走 CPU 推理：功能完整但慢于 GPU，建议界面「输入尺寸」
+  调到 320 / 480 缓解掉帧。
+- 运行产物：截图在 camera-console\captures\，录像在 camera-console\records\。
+- 若双击 start.bat 提示依赖缺失，先跑一次 install_offline.bat 再启动。
